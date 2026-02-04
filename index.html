@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Habits</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/heroicons/2.0.16/24/outline/trash.svg" rel="stylesheet">
+</head>
+<body class="bg-blue-100 font-sans">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-2xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl sm:text-5xl font-bold text-blue-800">My Habits</h1>
+            <p id="current-date" class="text-lg text-gray-600 mt-2"></p>
+        </header>
+        <main>
+            <div class="bg-white rounded-lg shadow-xl p-4 sm:p-6 mb-8">
+                <form id="add-habit-form" class="flex flex-col sm:flex-row">
+                    <input type="text" id="habit-name" class="flex-grow rounded-lg sm:rounded-l-lg sm:rounded-r-none p-3 border text-gray-800 border-gray-200 bg-white mb-2 sm:mb-0 sm:mr-0" placeholder="Enter a new habit..."/>
+                    <button type="submit" class="px-8 rounded-lg sm:rounded-r-lg sm:rounded-l-none bg-blue-500 text-white font-bold p-3 uppercase border-blue-600 border-t border-b border-r hover:bg-blue-600 transition-colors duration-300">Add</button>
+                </form>
+            </div>
+            <div id="habit-list" class="bg-white rounded-lg shadow-xl p-4 sm:p-6">
+                <!-- Habit items will be added here -->
+            </div>
+            <div id="clear-all-container" class="text-center mt-8">
+                <button id="clear-all-btn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors duration-300">Clear All Habits</button>
+            </div>
+        </main>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const addHabitForm = document.getElementById('add-habit-form');
+            const habitNameInput = document.getElementById('habit-name');
+            const habitList = document.getElementById('habit-list');
+            const currentDateEl = document.getElementById('current-date');
+            const clearAllBtn = document.getElementById('clear-all-btn');
+            const clearAllContainer = document.getElementById('clear-all-container');
+
+            currentDateEl.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            let habits = JSON.parse(localStorage.getItem('habits')) || [];
+
+            const saveHabits = () => {
+                localStorage.setItem('habits', JSON.stringify(habits));
+            };
+
+            const renderHabits = () => {
+                habitList.innerHTML = '';
+                if (habits.length === 0) {
+                    habitList.innerHTML = '<p class="text-gray-500 text-center">No habits yet. Add one to get started!</p>';
+                    clearAllContainer.style.display = 'none';
+                } else {
+                    clearAllContainer.style.display = 'block';
+                }
+
+                habits.forEach((habit, index) => {
+                    const habitItem = document.createElement('div');
+                    habitItem.className = 'flex items-center justify-between p-4 border-b border-gray-200 last:border-b-0 break-words';
+
+                    let streakText = `${habit.streak} day streak`;
+                    if (habit.streak >= 7) {
+                        streakText += ' &#11088;'; // Add a star emoji
+                    }
+
+                    habitItem.innerHTML = `
+                        <div class="flex items-center">
+                            <input type="checkbox" id="habit-${index}" class="form-checkbox h-5 w-5 text-blue-600 rounded" ${habit.checked ? 'checked' : ''}>
+                            <label for="habit-${index}" class="ml-3 text-gray-700 text-lg">${habit.name}</label>
+                        </div>
+                        <div class="flex items-center flex-shrink-0 ml-4">
+                            <span class="text-gray-500 mr-4 text-right">${streakText}</span>
+                            <button class="delete-habit text-red-500 hover:text-red-700 transition-colors duration-300" data-index="${index}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    `;
+                    habitList.appendChild(habitItem);
+
+                    if (habit.streak >= 7 && habit.showCongrats) {
+                        alert(`Congratulations! You've kept up with "${habit.name}" for 7 days!`);
+                        habits[index].showCongrats = false; // Don't show again
+                        saveHabits();
+                    }
+                });
+            };
+
+            habitList.addEventListener('change', (e) => {
+                if (e.target.matches('input[type="checkbox"]')) {
+                    const index = parseInt(e.target.id.split('-')[1]);
+                    if (e.target.checked && !habits[index].checked) { // Only increment on new check
+                        habits[index].streak++;
+                        if(habits[index].streak === 7){
+                            habits[index].showCongrats = true;
+                        }
+                    }
+                    habits[index].checked = e.target.checked;
+                    saveHabits();
+                    renderHabits();
+                }
+            });
+
+            habitList.addEventListener('click', (e) => {
+                if (e.target.closest('.delete-habit')) {
+                    const index = parseInt(e.target.closest('.delete-habit').dataset.index);
+                    habits.splice(index, 1);
+                    saveHabits();
+                    renderHabits();
+                }
+            });
+
+            addHabitForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const habitName = habitNameInput.value.trim();
+                if (habitName) {
+                    habits.push({ name: habitName, streak: 0, checked: false, showCongrats: true });
+                    habitNameInput.value = '';
+                    saveHabits();
+                    renderHabits();
+                }
+            });
+
+            clearAllBtn.addEventListener('click', () => {
+                if (confirm('Are you sure you want to delete all habits?')) {
+                    habits = [];
+                    saveHabits();
+                    renderHabits();
+                }
+            });
+            renderHabits();
+        });
+    </script>
+</body>
+</html>
